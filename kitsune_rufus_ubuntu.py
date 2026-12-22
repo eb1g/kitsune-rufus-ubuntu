@@ -17,7 +17,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 
 # macrecovery board ID（OpenCorePkg 1.0.8 recovery_urls.txt で確認済み）
 MACOS_RECOVERY = {
@@ -193,10 +193,18 @@ def download_recovery(macos_key, dest_dir, macrecovery_py=None, runner=subproces
     r = runner(cmd, cwd=str(dest), capture_output=True, text=True, timeout=1800)
     if getattr(r, "returncode", 0) != 0:
         raise RuntimeError(f"ダウンロード失敗:\n{r.stdout}\n{r.stderr}")
-    found = [p for p in dest.glob("*.dmg")] + [p for p in dest.glob("*.chunklist")]
+    # macrecoveryは cwd/com.apple.recovery.boot/ の中に保存する
+    found = [p for p in dest.rglob("*.dmg")] + \
+            [p for p in dest.rglob("*.chunklist")]
     if not found:
         raise RuntimeError("ダウンロードしたファイルが見つかりません")
-    return found
+    flat = []
+    for p in found:
+        target = dest / p.name
+        if p.resolve() != target.resolve():
+            shutil.move(str(p), str(target))
+        flat.append(target)
+    return flat
 
 
 def make_macos_usb(macos_key, efi_dir, device, yes=False, runner=subprocess.run,
