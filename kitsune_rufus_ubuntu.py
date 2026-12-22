@@ -17,7 +17,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 
 # macrecovery board ID（OpenCorePkg 1.0.8 recovery_urls.txt で確認済み）
 MACOS_RECOVERY = {
@@ -103,6 +103,16 @@ def guard_device(device, yes=False, runner=subprocess.run, allow_file=False):
     return True
 
 
+def ensure_sudo(runner=subprocess.run):
+    """sudoパスワードを先にターミナルで入力してもらう（後段で固まらないため）。"""
+    if runner is not subprocess.run:
+        return
+    print("管理者パスワードを入力してね（打っても画面には出ないよ）")
+    r = runner(["sudo", "-v"], timeout=180)
+    if getattr(r, "returncode", 0) != 0:
+        raise PermissionError("管理者パスワードが確認できませんでした")
+
+
 def write_image(image, device, yes=False, progress=None, runner=subprocess.run,
                 allow_file=False):
     """ISO/IMGをDD方式で書き込む。進捗%をコールバックする。"""
@@ -131,6 +141,7 @@ def write_image(image, device, yes=False, progress=None, runner=subprocess.run,
 def format_fat32(device, label="MACUSB", yes=False, runner=subprocess.run):
     """GPT + FAT32 1パーティションにフォーマットする。"""
     guard_device(device, yes=yes, runner=runner)
+    ensure_sudo(runner)
     def run(cmd, **kw):
         r = runner(cmd, capture_output=True, text=True, timeout=120, **kw)
         if getattr(r, "returncode", 0) != 0:
