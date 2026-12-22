@@ -17,7 +17,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 # macrecovery board ID（OpenCorePkg 1.0.8 recovery_urls.txt で確認済み）
 MACOS_RECOVERY = {
@@ -297,6 +297,33 @@ def run_gui():
             except Exception as e:
                 messagebox.showerror("エラー", str(e))
 
+    def on_macos():
+        keys = list(MACOS_RECOVERY.keys())
+        ans = simpledialog.askstring(
+            "macOS選択",
+            "作るmacOSを入力してね:\n" + " / ".join(keys),
+            initialvalue="big-sur")
+        if not ans or ans.strip() not in MACOS_RECOVERY:
+            if ans:
+                messagebox.showwarning("注意", f"未知のmacOS: {ans}")
+            return
+        efi = filedialog.askdirectory(
+            title="EFIフォルダを選んでね",
+            initialdir=str(Path.home() / "kitsune-efi-out"))
+        if not efi:
+            return
+        device = pick_device()
+        if device and confirm(device):
+            try:
+                log(f"{ans.strip()} のインストールUSBを作成中...")
+                make_macos_usb(ans.strip(), efi, device, yes=True, log=log,
+                               progress=lambda p: bar.configure(value=p))
+                messagebox.showinfo("完成", "macOSインストールUSBが完成しました")
+            except Exception as e:
+                messagebox.showerror("エラー", str(e))
+
+    tk.Button(root, text="macOSインストールUSBを作る", font=("", 16),
+              command=on_macos).pack(fill="x", padx=8, pady=4)
     tk.Button(root, text="デバイス一覧", font=("", 14), command=on_list).pack(
         fill="x", padx=8, pady=4)
     tk.Button(root, text="ISO/IMGをUSBへ書き込む", font=("", 16),
